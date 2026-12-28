@@ -1,0 +1,890 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and role configuration for SobTest.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "student", "admin"]
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "themePreference", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Form": {
+      "title": "Form",
+      "description": "Form or examination definition owned by a teacher or admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "themeColor": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "closed", "archived"]
+        },
+        "isQuiz": {
+          "type": "boolean"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "maxAttempts": {
+          "type": "number"
+        },
+        "maxResponses": {
+          "type": "number"
+        },
+        "responseCount": {
+          "type": "number"
+        },
+        "requireSignIn": {
+          "type": "boolean"
+        },
+        "accessMode": {
+          "type": "string",
+          "enum": ["public", "restricted"]
+        },
+        "securityMode": {
+          "type": "string",
+          "enum": ["disabled", "basic", "strict"]
+        },
+        "securityThreshold": {
+          "type": "number"
+        },
+        "randomizeQuestions": {
+          "type": "boolean"
+        },
+        "randomizeOptions": {
+          "type": "boolean"
+        },
+        "showScoreAfterSubmit": {
+          "type": "boolean"
+        },
+        "showCorrectAnswersAfterSubmit": {
+          "type": "boolean"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "creatorId", "creatorName", "title", "description", "instructions",
+        "coverImage", "themeColor", "status", "isQuiz", "totalPoints",
+        "durationMinutes", "maxAttempts", "maxResponses", "responseCount",
+        "requireSignIn", "accessMode", "securityMode", "securityThreshold",
+        "randomizeQuestions", "randomizeOptions", "showScoreAfterSubmit",
+        "showCorrectAnswersAfterSubmit", "startDate", "endDate", "questionCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Public question metadata without secret answer keys.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "short_answer", "paragraph", "multiple_choice", "checkboxes",
+            "dropdown", "linear_scale", "date", "time", "file_upload"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "options": {
+          "type": "array"
+        },
+        "scaleMin": {
+          "type": "number"
+        },
+        "scaleMax": {
+          "type": "number"
+        },
+        "scaleMinLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "scaleMaxLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "allowedFileTypes": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "maxFileSizeMb": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "formId", "creatorId", "type", "title", "description", "imageUrl",
+        "required", "order", "points", "options", "scaleMin", "scaleMax",
+        "scaleMinLabel", "scaleMaxLabel", "allowedFileTypes", "maxFileSizeMb", "updatedAt"
+      ]
+    },
+    "AnswerKey": {
+      "title": "AnswerKey",
+      "description": "Protected grading answer key isolated from students prior to submission.",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "correctAnswers": {
+          "type": "array"
+        },
+        "feedback": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "points": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["questionId", "formId", "creatorId", "correctAnswers", "feedback", "points", "updatedAt"]
+    },
+    "FormResponse": {
+      "title": "FormResponse",
+      "description": "Submitted form or examination response with creator-controlled grading fields.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "respondentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "respondentName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "respondentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptNumber": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "questionScores": {
+          "type": "object"
+        },
+        "questionComments": {
+          "type": "object"
+        },
+        "autoScore": {
+          "type": "number"
+        },
+        "manualScore": {
+          "type": "number"
+        },
+        "totalScore": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "gradingStatus": {
+          "type": "string",
+          "enum": ["pending", "auto_graded", "needs_review", "graded"]
+        },
+        "overallComment": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "completionStatus": {
+          "type": "string",
+          "enum": ["completed", "timed_out"]
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "gradedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "formId", "formTitle", "creatorId", "respondentId", "respondentName",
+        "respondentEmail", "sessionId", "attemptNumber", "answers", "questionScores",
+        "questionComments", "autoScore", "manualScore", "totalScore", "maxScore",
+        "gradingStatus", "overallComment", "completionStatus", "submittedAt", "gradedAt"
+      ]
+    },
+    "SubmittedReceipt": {
+      "title": "SubmittedReceipt",
+      "description": "Verification receipt created on exam submission.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "respondentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "responseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "formId", "respondentId", "responseId", "submittedAt"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Active or locked student examination session with draft auto-save.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "locked", "submitted", "expired"]
+        },
+        "securityMode": {
+          "type": "string",
+          "enum": ["disabled", "basic", "strict"]
+        },
+        "violationCount": {
+          "type": "number"
+        },
+        "attemptNumber": {
+          "type": "number"
+        },
+        "draftAnswers": {
+          "type": "object"
+        },
+        "flaggedQuestions": {
+          "type": "array"
+        },
+        "serverSignature": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "accessTokenId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "formId", "creatorId", "studentId", "studentName", "studentEmail",
+        "status", "securityMode", "violationCount", "attemptNumber", "draftAnswers",
+        "flaggedQuestions", "serverSignature", "accessTokenId", "startedAt", "lastActivityAt", "endedAt"
+      ]
+    },
+    "ExamIncident": {
+      "title": "ExamIncident",
+      "description": "Immutable browser security monitoring event during an examination.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["visibility_hidden", "window_blur", "fullscreen_exit", "page_hide", "reentry_approved", "reentry_denied"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"]
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "reviewerNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "sessionId", "formId", "creatorId", "studentId", "studentName",
+        "studentEmail", "eventType", "description", "severity", "reviewed",
+        "reviewerNote", "occurredAt"
+      ]
+    },
+    "ReentryRequest": {
+      "title": "ReentryRequest",
+      "description": "Student request to unlock a strict-mode locked exam session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "denied"]
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerComment": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "authorizationCode": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "sessionId", "formId", "formTitle", "creatorId", "studentId",
+        "studentName", "studentEmail", "reason", "status", "reviewerId",
+        "reviewerComment", "authorizationCode", "requestedAt", "resolvedAt"
+      ]
+    },
+    "AccessToken": {
+      "title": "AccessToken",
+      "description": "Creator-managed examination access code.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "codeHash": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "formId", "creatorId", "code", "codeHash", "label",
+        "active", "maxUses", "usedCount", "expiresAt", "createdAt"
+      ]
+    },
+    "AccessTokenHash": {
+      "title": "AccessTokenHash",
+      "description": "Non-enumerable SHA-256 verification lookup for restricted exam access codes.",
+      "type": "object",
+      "properties": {
+        "codeHash": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tokenId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "codeHash", "tokenId", "formId", "creatorId", "active",
+        "maxUses", "usedCount", "expiresAt", "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification entry scoped to recipient.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["new_response", "exam_submission", "reentry_request", "security_incident", "reentry_decision", "form_status"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "recipientId", "type", "title", "message", "link", "read", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "allowRegistrations": {
+          "type": "boolean"
+        },
+        "defaultSecurityMode": {
+          "type": "string",
+          "enum": ["disabled", "basic", "strict"]
+        },
+        "defaultMaxFileSizeMb": {
+          "type": "number"
+        },
+        "maintenanceMode": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["allowRegistrations", "defaultSecurityMode", "defaultMaxFileSizeMb", "maintenanceMode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and preferences isolated to owner and admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants managed by platform administrators."
+    },
+    "/forms/{formId}": {
+      "schema": { "$ref": "#/entities/Form" },
+      "description": "Forms and examination definitions."
+    },
+    "/forms/{formId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Form questions without secret answer keys."
+    },
+    "/forms/{formId}/answerKeys/{questionId}": {
+      "schema": { "$ref": "#/entities/AnswerKey" },
+      "description": "Protected answer keys readable only by creator, admin, or post-submission when enabled."
+    },
+    "/responses/{responseId}": {
+      "schema": { "$ref": "#/entities/FormResponse" },
+      "description": "Submitted form responses and grading results."
+    },
+    "/submittedReceipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/SubmittedReceipt" },
+      "description": "Immutable submission verification receipts."
+    },
+    "/examSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Live examination session state and auto-saved draft answers."
+    },
+    "/examIncidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/ExamIncident" },
+      "description": "Security monitoring incident records."
+    },
+    "/reentryRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ReentryRequest" },
+      "description": "Re-entry authorization requests for locked exams."
+    },
+    "/accessTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/AccessToken" },
+      "description": "Private access code records owned by form creators."
+    },
+    "/accessTokenHashes/{codeHash}": {
+      "schema": { "$ref": "#/entities/AccessTokenHash" },
+      "description": "SHA-256 keyed lookup documents for single-get access verification."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Admin-managed platform settings."
+    }
+  }
+}

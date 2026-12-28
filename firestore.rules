@@ -1,0 +1,949 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Phase 4: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLongId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 256 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'zunnedheart@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isTeacherOrAdmin() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        userDoc(request.auth.uid).role in ['teacher', 'admin']
+      );
+    }
+
+    function formExists(formId) {
+      return exists(/databases/$(database)/documents/forms/$(formId));
+    }
+
+    function formDoc(formId) {
+      return get(/databases/$(database)/documents/forms/$(formId)).data;
+    }
+
+    function formExistsAfter(formId) {
+      return existsAfter(/databases/$(database)/documents/forms/$(formId));
+    }
+
+    function formDocAfter(formId) {
+      return getAfter(/databases/$(database)/documents/forms/$(formId)).data;
+    }
+
+    function isFormOwner(formId) {
+      return isSignedIn() && formExists(formId) && formDoc(formId).creatorId == request.auth.uid;
+    }
+
+    function isFormOwnerAfter(formId) {
+      return isSignedIn() && formExistsAfter(formId) && formDocAfter(formId).creatorId == request.auth.uid;
+    }
+
+    function isStringBounded(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'themePreference', 'notificationsEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'themePreference', 'notificationsEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isNonEmptyString(data.email, 254)
+        && isStringBounded(data.displayName, 100)
+        && isStringBounded(data.photoURL, 500)
+        && data.role in ['teacher', 'student', 'admin']
+        && data.themePreference in ['light', 'dark', 'system']
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isNonEmptyString(data.email, 254)
+        && isNonEmptyString(data.grantedBy, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidForm(data, formId) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'creatorName', 'title', 'description', 'instructions',
+          'coverImage', 'themeColor', 'status', 'isQuiz', 'totalPoints',
+          'durationMinutes', 'maxAttempts', 'maxResponses', 'responseCount',
+          'requireSignIn', 'accessMode', 'securityMode', 'securityThreshold',
+          'randomizeQuestions', 'randomizeOptions', 'showScoreAfterSubmit',
+          'showCorrectAnswersAfterSubmit', 'startDate', 'endDate', 'questionCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'creatorName', 'title', 'description', 'instructions',
+          'coverImage', 'themeColor', 'status', 'isQuiz', 'totalPoints',
+          'durationMinutes', 'maxAttempts', 'maxResponses', 'responseCount',
+          'requireSignIn', 'accessMode', 'securityMode', 'securityThreshold',
+          'randomizeQuestions', 'randomizeOptions', 'showScoreAfterSubmit',
+          'showCorrectAnswersAfterSubmit', 'startDate', 'endDate', 'questionCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == formId
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isStringBounded(data.creatorName, 100)
+        && isNonEmptyString(data.title, 200)
+        && isStringBounded(data.description, 2000)
+        && isStringBounded(data.instructions, 4000)
+        && isStringBounded(data.coverImage, 500)
+        && isStringBounded(data.themeColor, 20)
+        && data.status in ['draft', 'published', 'closed', 'archived']
+        && data.isQuiz is bool
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 100000
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
+        && data.maxAttempts is number && data.maxAttempts >= 0 && data.maxAttempts <= 100
+        && data.maxResponses is number && data.maxResponses >= 0 && data.maxResponses <= 1000000
+        && data.responseCount is number && data.responseCount >= 0
+        && data.requireSignIn is bool
+        && data.accessMode in ['public', 'restricted']
+        && data.securityMode in ['disabled', 'basic', 'strict']
+        && data.securityThreshold is number && data.securityThreshold >= 1 && data.securityThreshold <= 20
+        && data.randomizeQuestions is bool
+        && data.randomizeOptions is bool
+        && data.showScoreAfterSubmit is bool
+        && data.showCorrectAnswersAfterSubmit is bool
+        && isStringBounded(data.startDate, 40)
+        && isStringBounded(data.endDate, 40)
+        && data.questionCount is number && data.questionCount >= 0 && data.questionCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuestion(data, formId, questionId) {
+      return data.keys().hasAll([
+          'id', 'formId', 'creatorId', 'type', 'title', 'description', 'imageUrl',
+          'required', 'order', 'points', 'options', 'scaleMin', 'scaleMax',
+          'scaleMinLabel', 'scaleMaxLabel', 'allowedFileTypes', 'maxFileSizeMb', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'formId', 'creatorId', 'type', 'title', 'description', 'imageUrl',
+          'required', 'order', 'points', 'options', 'scaleMin', 'scaleMax',
+          'scaleMinLabel', 'scaleMaxLabel', 'allowedFileTypes', 'maxFileSizeMb', 'updatedAt'
+        ])
+        && data.id == questionId
+        && data.formId == formId
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && data.type in [
+          'short_answer', 'paragraph', 'multiple_choice', 'checkboxes',
+          'dropdown', 'linear_scale', 'date', 'time', 'file_upload'
+        ]
+        && isStringBounded(data.title, 500)
+        && isStringBounded(data.description, 1000)
+        && isStringBounded(data.imageUrl, 500)
+        && data.required is bool
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.points is number && data.points >= 0 && data.points <= 1000
+        && data.options is list && data.options.size() <= 50
+        && (data.options.size() == 0 || data.options[0] is string)
+        && data.scaleMin is number && data.scaleMin >= 0 && data.scaleMin <= 10
+        && data.scaleMax is number && data.scaleMax >= 1 && data.scaleMax <= 10
+        && isStringBounded(data.scaleMinLabel, 60)
+        && isStringBounded(data.scaleMaxLabel, 60)
+        && isStringBounded(data.allowedFileTypes, 120)
+        && data.maxFileSizeMb is number && data.maxFileSizeMb >= 1 && data.maxFileSizeMb <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswerKey(data, formId, questionId) {
+      return data.keys().hasAll(['questionId', 'formId', 'creatorId', 'correctAnswers', 'feedback', 'points', 'updatedAt'])
+        && data.keys().hasOnly(['questionId', 'formId', 'creatorId', 'correctAnswers', 'feedback', 'points', 'updatedAt'])
+        && data.questionId == questionId
+        && data.formId == formId
+        && isValidId(data.creatorId)
+        && data.correctAnswers is list && data.correctAnswers.size() <= 50
+        && (data.correctAnswers.size() == 0 || data.correctAnswers[0] is string)
+        && isStringBounded(data.feedback, 1000)
+        && data.points is number && data.points >= 0 && data.points <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResponse(data, responseId) {
+      return data.keys().hasAll([
+          'id', 'formId', 'formTitle', 'creatorId', 'respondentId', 'respondentName',
+          'respondentEmail', 'sessionId', 'attemptNumber', 'answers', 'questionScores',
+          'questionComments', 'autoScore', 'manualScore', 'totalScore', 'maxScore',
+          'gradingStatus', 'overallComment', 'completionStatus', 'submittedAt', 'gradedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'formId', 'formTitle', 'creatorId', 'respondentId', 'respondentName',
+          'respondentEmail', 'sessionId', 'attemptNumber', 'answers', 'questionScores',
+          'questionComments', 'autoScore', 'manualScore', 'totalScore', 'maxScore',
+          'gradingStatus', 'overallComment', 'completionStatus', 'submittedAt', 'gradedAt'
+        ])
+        && data.id == responseId
+        && isValidId(data.id)
+        && isValidId(data.formId)
+        && isStringBounded(data.formTitle, 200)
+        && isValidId(data.creatorId)
+        && isValidId(data.respondentId)
+        && isStringBounded(data.respondentName, 100)
+        && isStringBounded(data.respondentEmail, 254)
+        && isValidId(data.sessionId)
+        && data.attemptNumber is number && data.attemptNumber >= 1 && data.attemptNumber <= 100
+        && data.answers is map && data.answers.size() <= 500
+        && data.questionScores is map && data.questionScores.size() <= 500
+        && data.questionComments is map && data.questionComments.size() <= 500
+        && data.autoScore is number && data.autoScore >= 0 && data.autoScore <= 100000
+        && data.manualScore is number && data.manualScore >= 0 && data.manualScore <= 100000
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 100000
+        && data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 100000
+        && data.gradingStatus in ['pending', 'auto_graded', 'needs_review', 'graded']
+        && isStringBounded(data.overallComment, 2000)
+        && data.completionStatus in ['completed', 'timed_out']
+        && data.submittedAt is timestamp
+        && data.gradedAt is timestamp;
+    }
+
+    function isValidReceipt(data, receiptId) {
+      return data.keys().hasAll(['id', 'formId', 'respondentId', 'responseId', 'submittedAt'])
+        && data.keys().hasOnly(['id', 'formId', 'respondentId', 'responseId', 'submittedAt'])
+        && data.id == receiptId
+        && isValidLongId(data.id)
+        && isValidId(data.formId)
+        && isValidId(data.respondentId)
+        && isValidId(data.responseId)
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidExamSession(data, sessionId) {
+      return data.keys().hasAll([
+          'id', 'formId', 'creatorId', 'studentId', 'studentName', 'studentEmail',
+          'status', 'securityMode', 'violationCount', 'attemptNumber', 'draftAnswers',
+          'flaggedQuestions', 'serverSignature', 'accessTokenId', 'startedAt',
+          'lastActivityAt', 'endedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'formId', 'creatorId', 'studentId', 'studentName', 'studentEmail',
+          'status', 'securityMode', 'violationCount', 'attemptNumber', 'draftAnswers',
+          'flaggedQuestions', 'serverSignature', 'accessTokenId', 'startedAt',
+          'lastActivityAt', 'endedAt'
+        ])
+        && data.id == sessionId
+        && isValidId(data.id)
+        && isValidId(data.formId)
+        && isValidId(data.creatorId)
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 100)
+        && isStringBounded(data.studentEmail, 254)
+        && data.status in ['active', 'locked', 'submitted', 'expired']
+        && data.securityMode in ['disabled', 'basic', 'strict']
+        && data.violationCount is number && data.violationCount >= 0 && data.violationCount <= 1000
+        && data.attemptNumber is number && data.attemptNumber >= 1 && data.attemptNumber <= 100
+        && data.draftAnswers is map && data.draftAnswers.size() <= 500
+        && data.flaggedQuestions is list && data.flaggedQuestions.size() <= 200
+        && (data.flaggedQuestions.size() == 0 || data.flaggedQuestions[0] is string)
+        && isStringBounded(data.serverSignature, 256)
+        && isStringBounded(data.accessTokenId, 128)
+        && data.startedAt is timestamp
+        && data.lastActivityAt is timestamp
+        && data.endedAt is timestamp;
+    }
+
+    function isValidExamIncident(data, incidentId) {
+      return data.keys().hasAll([
+          'id', 'sessionId', 'formId', 'creatorId', 'studentId', 'studentName',
+          'studentEmail', 'eventType', 'description', 'severity', 'reviewed',
+          'reviewerNote', 'occurredAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sessionId', 'formId', 'creatorId', 'studentId', 'studentName',
+          'studentEmail', 'eventType', 'description', 'severity', 'reviewed',
+          'reviewerNote', 'occurredAt'
+        ])
+        && data.id == incidentId
+        && isValidId(data.id)
+        && isValidId(data.sessionId)
+        && isValidId(data.formId)
+        && isValidId(data.creatorId)
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 100)
+        && isStringBounded(data.studentEmail, 254)
+        && data.eventType in [
+          'visibility_hidden', 'window_blur', 'fullscreen_exit',
+          'page_hide', 'reentry_approved', 'reentry_denied'
+        ]
+        && isNonEmptyString(data.description, 500)
+        && data.severity in ['info', 'warning', 'critical']
+        && data.reviewed is bool
+        && isStringBounded(data.reviewerNote, 500)
+        && data.occurredAt is timestamp;
+    }
+
+    function isValidReentryRequest(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'sessionId', 'formId', 'formTitle', 'creatorId', 'studentId',
+          'studentName', 'studentEmail', 'reason', 'status', 'reviewerId',
+          'reviewerComment', 'authorizationCode', 'requestedAt', 'resolvedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sessionId', 'formId', 'formTitle', 'creatorId', 'studentId',
+          'studentName', 'studentEmail', 'reason', 'status', 'reviewerId',
+          'reviewerComment', 'authorizationCode', 'requestedAt', 'resolvedAt'
+        ])
+        && data.id == requestId
+        && isValidId(data.id)
+        && isValidId(data.sessionId)
+        && isValidId(data.formId)
+        && isStringBounded(data.formTitle, 200)
+        && isValidId(data.creatorId)
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 100)
+        && isStringBounded(data.studentEmail, 254)
+        && isStringBounded(data.reason, 1000)
+        && data.status in ['pending', 'approved', 'denied']
+        && isStringBounded(data.reviewerId, 128)
+        && isStringBounded(data.reviewerComment, 500)
+        && isStringBounded(data.authorizationCode, 256)
+        && data.requestedAt is timestamp
+        && data.resolvedAt is timestamp;
+    }
+
+    function isValidAccessToken(data, tokenId) {
+      return data.keys().hasAll([
+          'id', 'formId', 'creatorId', 'code', 'codeHash', 'label',
+          'active', 'maxUses', 'usedCount', 'expiresAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'formId', 'creatorId', 'code', 'codeHash', 'label',
+          'active', 'maxUses', 'usedCount', 'expiresAt', 'createdAt'
+        ])
+        && data.id == tokenId
+        && isValidId(data.id)
+        && isValidId(data.formId)
+        && isValidId(data.creatorId)
+        && isNonEmptyString(data.code, 32)
+        && isValidId(data.codeHash)
+        && isStringBounded(data.label, 100)
+        && data.active is bool
+        && data.maxUses is number && data.maxUses >= 0 && data.maxUses <= 100000
+        && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 100000
+        && isStringBounded(data.expiresAt, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAccessTokenHash(data, codeHash) {
+      return data.keys().hasAll([
+          'codeHash', 'tokenId', 'formId', 'creatorId', 'active',
+          'maxUses', 'usedCount', 'expiresAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'codeHash', 'tokenId', 'formId', 'creatorId', 'active',
+          'maxUses', 'usedCount', 'expiresAt', 'createdAt'
+        ])
+        && data.codeHash == codeHash
+        && isValidId(data.codeHash)
+        && isValidId(data.tokenId)
+        && isValidId(data.formId)
+        && isValidId(data.creatorId)
+        && data.active is bool
+        && data.maxUses is number && data.maxUses >= 0 && data.maxUses <= 100000
+        && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 100000
+        && isStringBounded(data.expiresAt, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll(['id', 'recipientId', 'type', 'title', 'message', 'link', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'recipientId', 'type', 'title', 'message', 'link', 'read', 'createdAt'])
+        && data.id == notificationId
+        && isValidId(data.id)
+        && isValidId(data.recipientId)
+        && data.type in ['new_response', 'exam_submission', 'reentry_request', 'security_incident', 'reentry_decision', 'form_status']
+        && isNonEmptyString(data.title, 150)
+        && isNonEmptyString(data.message, 500)
+        && isStringBounded(data.link, 250)
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll(['allowRegistrations', 'defaultSecurityMode', 'defaultMaxFileSizeMb', 'maintenanceMode', 'updatedAt'])
+        && data.keys().hasOnly(['allowRegistrations', 'defaultSecurityMode', 'defaultMaxFileSizeMb', 'maintenanceMode', 'updatedAt'])
+        && data.allowRegistrations is bool
+        && data.defaultSecurityMode in ['disabled', 'basic', 'strict']
+        && data.defaultMaxFileSizeMb is number && data.defaultMaxFileSizeMb >= 1 && data.defaultMaxFileSizeMb <= 500
+        && data.maintenanceMode is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated to owner & admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'admin') ||
+          incoming().role in ['teacher', 'student']
+        );
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'themePreference', 'notificationsEnabled', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Admins (Admin-only management)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Forms & Subcollections (Questions + Isolated AnswerKeys)
+    match /forms/{formId} {
+      allow get: if isValidId(formId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().creatorId == request.auth.uid) ||
+        (isSignedIn() && existing().status == 'published')
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.status == 'published'
+        )
+      );
+      allow create: if isValidId(formId)
+        && isTeacherOrAdmin()
+        && isValidForm(incoming(), formId)
+        && incoming().creatorId == request.auth.uid
+        && incoming().responseCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(formId)
+        && isVerifiedUser()
+        && isValidForm(incoming(), formId)
+        && incoming().id == existing().id
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'instructions', 'coverImage', 'themeColor',
+              'status', 'isQuiz', 'totalPoints', 'durationMinutes', 'maxAttempts',
+              'maxResponses', 'responseCount', 'requireSignIn', 'accessMode',
+              'securityMode', 'securityThreshold', 'randomizeQuestions',
+              'randomizeOptions', 'showScoreAfterSubmit',
+              'showCorrectAnswersAfterSubmit', 'startDate', 'endDate',
+              'questionCount', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'published'
+            && (existing().maxResponses == 0 || existing().responseCount < existing().maxResponses)
+            && incoming().responseCount == existing().responseCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['responseCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(formId) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+
+      match /questions/{questionId} {
+        allow get: if isValidId(formId) && isValidId(questionId) && formExists(formId) && (
+          isAdmin() ||
+          isFormOwner(formId) ||
+          (isSignedIn() && formDoc(formId).status == 'published')
+        );
+        allow list: if isValidId(formId) && formExists(formId) && (
+          isAdmin() ||
+          isFormOwner(formId) ||
+          (isSignedIn() && formDoc(formId).status == 'published')
+        );
+        allow create: if isValidId(formId) && isValidId(questionId)
+          && isVerifiedUser()
+          && isValidQuestion(incoming(), formId, questionId)
+          && (
+            (
+              formExists(formId)
+              && (isFormOwner(formId) || isAdmin())
+              && incoming().creatorId == formDoc(formId).creatorId
+            ) || (
+              !formExists(formId)
+              && formExistsAfter(formId)
+              && (isFormOwnerAfter(formId) || isAdmin())
+              && incoming().creatorId == formDocAfter(formId).creatorId
+            )
+          )
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(formId) && isValidId(questionId)
+          && isVerifiedUser()
+          && (isFormOwner(formId) || isAdmin())
+          && isValidQuestion(incoming(), formId, questionId)
+          && incoming().id == existing().id
+          && incoming().formId == existing().formId
+          && incoming().creatorId == existing().creatorId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'title', 'description', 'imageUrl', 'required', 'order',
+            'points', 'options', 'scaleMin', 'scaleMax', 'scaleMinLabel',
+            'scaleMaxLabel', 'allowedFileTypes', 'maxFileSizeMb', 'updatedAt'
+          ]);
+        allow delete: if isValidId(formId) && isValidId(questionId) && isVerifiedUser() && (isFormOwner(formId) || isAdmin());
+      }
+
+      // Strictly isolated AnswerKeys: never readable by students before submission
+      match /answerKeys/{questionId} {
+        allow get: if isValidId(formId) && isValidId(questionId) && formExists(formId) && (
+          isAdmin() ||
+          isFormOwner(formId) ||
+          (
+            isSignedIn() &&
+            formDoc(formId).showCorrectAnswersAfterSubmit == true &&
+            exists(/databases/$(database)/documents/submittedReceipts/$(request.auth.uid + '_' + formId))
+          )
+        );
+        allow list: if isValidId(formId) && formExists(formId) && (
+          isAdmin() ||
+          isFormOwner(formId) ||
+          (
+            isSignedIn() &&
+            formDoc(formId).showCorrectAnswersAfterSubmit == true &&
+            exists(/databases/$(database)/documents/submittedReceipts/$(request.auth.uid + '_' + formId))
+          )
+        );
+        allow create: if isValidId(formId) && isValidId(questionId)
+          && isVerifiedUser()
+          && isValidAnswerKey(incoming(), formId, questionId)
+          && (
+            (
+              formExists(formId)
+              && (isFormOwner(formId) || isAdmin())
+              && incoming().creatorId == formDoc(formId).creatorId
+            ) || (
+              !formExists(formId)
+              && formExistsAfter(formId)
+              && (isFormOwnerAfter(formId) || isAdmin())
+              && incoming().creatorId == formDocAfter(formId).creatorId
+            )
+          )
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(formId) && isValidId(questionId)
+          && isVerifiedUser()
+          && (isFormOwner(formId) || isAdmin())
+          && isValidAnswerKey(incoming(), formId, questionId)
+          && incoming().questionId == existing().questionId
+          && incoming().formId == existing().formId
+          && incoming().creatorId == existing().creatorId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['correctAnswers', 'feedback', 'points', 'updatedAt']);
+        allow delete: if isValidId(formId) && isValidId(questionId) && isVerifiedUser() && (isFormOwner(formId) || isAdmin());
+      }
+    }
+
+    // 4. Responses (Scores locked against respondent tampering)
+    match /responses/{responseId} {
+      allow get: if isValidId(responseId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || existing().respondentId == request.auth.uid))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.respondentId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(responseId)
+        && isVerifiedUser()
+        && isValidResponse(incoming(), responseId)
+        && incoming().respondentId == request.auth.uid
+        && formExists(incoming().formId)
+        && formDoc(incoming().formId).creatorId == incoming().creatorId
+        && formDoc(incoming().formId).status == 'published'
+        && incoming().autoScore == 0
+        && incoming().manualScore == 0
+        && incoming().totalScore == 0
+        && incoming().gradingStatus == 'pending'
+        && incoming().submittedAt == request.time
+        && incoming().gradedAt == request.time;
+      allow update: if isValidId(responseId)
+        && isVerifiedUser()
+        && isValidResponse(incoming(), responseId)
+        && incoming().id == existing().id
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().respondentId == existing().respondentId
+        && incoming().sessionId == existing().sessionId
+        && incoming().submittedAt == existing().submittedAt
+        && incoming().gradedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'questionScores', 'questionComments', 'autoScore', 'manualScore',
+              'totalScore', 'gradingStatus', 'overallComment', 'gradedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(responseId) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+    }
+
+    // 5. Submitted Receipts (immutable proof of submission)
+    match /submittedReceipts/{receiptId} {
+      allow get: if isValidLongId(receiptId) && isSignedIn() && (
+        isAdmin() ||
+        (resource == null && receiptId.size() > request.auth.uid.size() + 1 && receiptId[0:request.auth.uid.size() + 1] == (request.auth.uid + '_')) ||
+        (resource != null && (existing().respondentId == request.auth.uid || isFormOwner(existing().formId)))
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.respondentId == request.auth.uid);
+      allow create: if isValidLongId(receiptId)
+        && isVerifiedUser()
+        && isValidReceipt(incoming(), receiptId)
+        && incoming().respondentId == request.auth.uid
+        && receiptId == (request.auth.uid + '_' + incoming().formId)
+        && formExists(incoming().formId)
+        && incoming().submittedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 6. Exam Sessions (Student auto-save + Creator/Admin lock control)
+    match /examSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().studentId == request.auth.uid || existing().creatorId == request.auth.uid))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.studentId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidExamSession(incoming(), sessionId)
+        && incoming().studentId == request.auth.uid
+        && formExists(incoming().formId)
+        && formDoc(incoming().formId).creatorId == incoming().creatorId
+        && formDoc(incoming().formId).status == 'published'
+        && incoming().status == 'active'
+        && incoming().violationCount == 0
+        && incoming().startedAt == request.time
+        && incoming().lastActivityAt == request.time
+        && incoming().endedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidExamSession(incoming(), sessionId)
+        && incoming().id == existing().id
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().studentId == existing().studentId
+        && incoming().startedAt == existing().startedAt
+        && incoming().lastActivityAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'serverSignature', 'lastActivityAt', 'endedAt'])
+          ) ||
+          (
+            existing().studentId == request.auth.uid
+            && existing().status != 'submitted'
+            && existing().status != 'expired'
+            && incoming().violationCount >= existing().violationCount
+            && (
+              // Auto-save draft answers while active
+              (
+                existing().status == 'active'
+                && incoming().status == 'active'
+                && incoming().violationCount == existing().violationCount
+                && incoming().diff(existing()).affectedKeys().hasOnly(['draftAnswers', 'flaggedQuestions', 'lastActivityAt'])
+              ) ||
+              // Record security warning/lock transition (never self-unlock!)
+              (
+                existing().status == 'active'
+                && incoming().status in ['active', 'locked']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'violationCount', 'draftAnswers', 'flaggedQuestions', 'lastActivityAt'])
+              ) ||
+              // Finalize submission from active session
+              (
+                existing().status == 'active'
+                && incoming().status in ['submitted', 'expired']
+                && incoming().endedAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'draftAnswers', 'flaggedQuestions', 'lastActivityAt', 'endedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(sessionId) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+    }
+
+    // 7. Exam Incidents (Append-only for student; review-only for creator/admin)
+    match /examIncidents/{incidentId} {
+      allow get: if isValidId(incidentId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || existing().studentId == request.auth.uid))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.studentId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(incidentId)
+        && isVerifiedUser()
+        && isValidExamIncident(incoming(), incidentId)
+        && formExists(incoming().formId)
+        && formDoc(incoming().formId).creatorId == incoming().creatorId
+        && (
+          isAdmin() ||
+          (incoming().studentId == request.auth.uid && incoming().reviewed == false && incoming().reviewerNote == '') ||
+          (formDoc(incoming().formId).creatorId == request.auth.uid)
+        )
+        && incoming().occurredAt == request.time;
+      allow update: if isValidId(incidentId)
+        && isVerifiedUser()
+        && isValidExamIncident(incoming(), incidentId)
+        && incoming().id == existing().id
+        && incoming().sessionId == existing().sessionId
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().studentId == existing().studentId
+        && incoming().occurredAt == existing().occurredAt
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reviewed', 'reviewerNote'])
+          )
+        );
+      allow delete: if isValidId(incidentId) && isAdmin();
+    }
+
+    // 8. Re-entry Requests (Student creates pending; Creator/Admin approves or denies)
+    match /reentryRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || existing().studentId == request.auth.uid))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.studentId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidReentryRequest(incoming(), requestId)
+        && incoming().studentId == request.auth.uid
+        && formExists(incoming().formId)
+        && formDoc(incoming().formId).creatorId == incoming().creatorId
+        && incoming().status == 'pending'
+        && incoming().reviewerId == ''
+        && incoming().reviewerComment == ''
+        && incoming().authorizationCode == ''
+        && incoming().requestedAt == request.time
+        && incoming().resolvedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidReentryRequest(incoming(), requestId)
+        && incoming().id == existing().id
+        && incoming().sessionId == existing().sessionId
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().studentId == existing().studentId
+        && incoming().requestedAt == existing().requestedAt
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'denied']
+        && incoming().resolvedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().reviewerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewerId', 'reviewerComment', 'authorizationCode', 'resolvedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(requestId) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+    }
+
+    // 9. Access Tokens (Strictly private to Creator/Admin)
+    match /accessTokens/{tokenId} {
+      allow get: if isValidId(tokenId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorId == request.auth.uid);
+      allow create: if isValidId(tokenId)
+        && isVerifiedUser()
+        && isValidAccessToken(incoming(), tokenId)
+        && formExists(incoming().formId)
+        && (formDoc(incoming().formId).creatorId == request.auth.uid || isAdmin())
+        && incoming().creatorId == formDoc(incoming().formId).creatorId
+        && incoming().usedCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(tokenId)
+        && isVerifiedUser()
+        && isValidAccessToken(incoming(), tokenId)
+        && incoming().id == existing().id
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'maxUses', 'usedCount', 'expiresAt', 'label', 'code', 'codeHash'])
+          )
+        );
+      allow delete: if isValidId(tokenId) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+    }
+
+    // 10. Access Token Hashes (Single-get verification only; list restricted to creator)
+    match /accessTokenHashes/{codeHash} {
+      allow get: if isValidId(codeHash) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorId == request.auth.uid);
+      allow create: if isValidId(codeHash)
+        && isVerifiedUser()
+        && isValidAccessTokenHash(incoming(), codeHash)
+        && formExists(incoming().formId)
+        && (formDoc(incoming().formId).creatorId == request.auth.uid || isAdmin())
+        && incoming().creatorId == formDoc(incoming().formId).creatorId
+        && incoming().usedCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(codeHash)
+        && isVerifiedUser()
+        && isValidAccessTokenHash(incoming(), codeHash)
+        && incoming().codeHash == existing().codeHash
+        && incoming().tokenId == existing().tokenId
+        && incoming().formId == existing().formId
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'maxUses', 'usedCount', 'expiresAt'])
+          ) ||
+          (
+            existing().active == true
+            && (existing().maxUses == 0 || existing().usedCount < existing().maxUses)
+            && incoming().usedCount == existing().usedCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount'])
+          )
+        );
+      allow delete: if isValidId(codeHash) && (isAdmin() || (isVerifiedUser() && existing().creatorId == request.auth.uid));
+    }
+
+    // 11. Notifications (Scoped to recipient)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().recipientId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.recipientId == request.auth.uid);
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().recipientId));
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().id == existing().id
+        && incoming().recipientId == existing().recipientId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().recipientId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().recipientId == request.auth.uid));
+    }
+
+    // 12. Platform Settings (Admin write; signed-in read)
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

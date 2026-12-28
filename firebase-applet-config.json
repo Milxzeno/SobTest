@@ -1,0 +1,12 @@
+{
+  "projectId": "sobtestproject",
+  "appId": "1:165702120281:web:65ff85fd35bda3f8c05248",
+  "apiKey": "AIzaSyCcKiCXSsq8wBRCPLuY4xzp5VKpqHLkFPs",
+  "authDomain": "sobtestproject.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-sobtest-1bbf7564-f011-4100-95f1-36dc7476a873",
+  "storageBucket": "sobtestproject.firebasestorage.app",
+  "messagingSenderId": "165702120281",
+  "measurementId": "",
+  "oAuthClientId": "165702120281-cm1iio07cfnvdgv4jbcg034or5s6pu5j.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}
